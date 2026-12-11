@@ -1,5 +1,5 @@
 // 메뉴 카드 컴포넌트(Component)
-import type { Menu } from "./types";
+import type { Menu } from "../lib/cafeTypes";
 
 // // useState Hook 가져오기 (버튼을 위해)
 // import { useState } from "react";

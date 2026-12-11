@@ -1,5 +1,5 @@
 // Menu 타입 가져오기 : { } 로 특정 타입만 가져올 때
-import type { Menu } from "./types";
+import type { Menu } from "../lib/cafeTypes";
 
 // 카페 메뉴 목록
 export const menus: Menu[] = [

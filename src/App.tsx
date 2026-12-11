@@ -50,115 +50,30 @@
 // //   );
 // // }
 
-// 메뉴 데이터 가져오기
-import { menus } from "./data";
-// 메뉴 카드 컴포넌트
-import MenuCard from "./MenuCard";
-// 타입 가져오기
-import type { CartItem, Menu } from "./types";
 // Hook 가져오기
 import { useState, useEffect } from "react";
 
 // 폼 제출(Form Submit)용 이벤트
 import type { SubmitEvent } from "react";
 
-const KANT_CART = "kant-cart";
+// 메뉴 카드 컴포넌트
+import MenuCard from "./components/MenuCard";
+
+// 타입 가져오기
+import type { Menu } from "./lib/cafeTypes";
+
+// 커스텀 Hook(useCart) 가져오기
+import { useCart } from "./hooks/useCart";
+
+// menus import 처리
+// import { menus } from "./data/menus";
+
+import { CustomerInfo } from "./components/CustomerInfo";
 
 function App() {
-  // 장바구니 상태 (처음에 빈 배열)
-  // useState 변수 타입 선언시 < > 안에 적어야 함, 초기값 빈 배열 []
-  // 초기값을 함수로 줄 수도 있음
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    // 로컬 스토리지에서 JSON 파일 데이터 로딩(실습에서 서버를 대신함)
-    const savedCart = localStorage.getItem(KANT_CART);
-    // 저장된 데이터가 있다면 그 json 문자열을 자바스크립트 값(배열)로 가져옴, 없다면 [] 빈 값
-    return savedCart ? JSON.parse(savedCart) : [];
-  });
-  // 카트 내용이 변경될 때마다 특정 작업을 호출
-  // useEffect(함수, 배열)
-  useEffect(() => {
-    // 데이터 저장, 예외 처리
-    try {
-      // 배열 => JSON 문자열로 변경 후 저장
-      // stringify로 JS객체를 JSON문자열로 바꿈
-      localStorage.setItem(KANT_CART, JSON.stringify(cart));
-    } catch (error) {
-      // 오류 발생 여부 확인
-      // 후처리 작업
-      console.warn("저장 실패", error);
-    } finally {
-      // 에러가 발생한다고 해도 실행가능
-      // 반드시 정리하고 나가야 하는 로직
-    }
-  }, [cart]);
+  // 배열아니고 객체로 받는 이유?
+  const { cart, addMenu, total, clearCart } = useCart();
 
-  // FOR문으로 해보기
-  function addMenu(menu: Menu) {
-    setCart((prev) => {
-      //결과값을 저장할 별도의 배열 선언(prev 건드리지 않는다)
-      const next: CartItem[] = [];
-      // 이미 담긴 메뉴인지 여부
-      let found: boolean = false;
-      // 기존 장바구니에서 하나씩 꺼내서 새 배열에 옮김
-      for (const item of prev) {
-        if (item.menu.id === menu.id) {
-          // 같은 메뉴인 경우 quantity ++
-          next.push({ menu: item.menu, quantity: item.quantity + 1 });
-          found = true;
-        } else {
-          next.push(item);
-        }
-      }
-      // for 끝까지 순회한 후 검색값이 없으면 found === false
-      if (!found) {
-        next.push({ menu: menu, quantity: 1 });
-      }
-
-      return next;
-    });
-  }
-
-  // 메뉴카드 컴포넌트 onAdd 함수가 호출되면 자동으로 호출할 함수
-  // menu parameter 동일해야함
-  // 메뉴 담기 : 이전에 담긴 메뉴가 있으면 수량 +1, 없으면 새로 추가
-  // function addMenu(menu: Menu) {
-  //   setCart((prev) => {
-  //     // 이전에 담긴 메뉴가 있는지 확인
-  //     const exists = prev.some((item) => item.menu.id == menu.id);
-  //     if (exists) {
-  //       // 기존에 있는 메뉴. 수량만 추가, 없으면 item값으로 나옴 / qunatity키의 값이 뒤에 넣은 값으로 치환됨
-  //       return prev.map((item) =>
-  //         item.menu.id === menu.id
-  //           ? { ...item, quantity: item.quantity + 1 }
-  //           : item,
-  //       );
-  //     }
-  //     // 처음 담은 메뉴일 경우
-  //     return [...prev, { menu, quantity: 1 }];
-  //   });
-  // }
-
-  // ==========================================================================
-
-  // 합계 금액(total) 계산
-  // const total = cart.reduce(
-  //   (sum, item) => sum + item.menu.price * item.quantity,
-  //   0,
-  // );
-
-  //for문으로 써보기
-  // 초기값 0
-  // let total: number = 0;
-  // for (const item of cart) {
-  //   total = total + item.menu.price * item.quantity;
-  // }
-
-  // for문 index 사용
-  let total: number = 0;
-  for (let i: number = 0; i < cart.length; i++) {
-    const item: CartItem = cart[i];
-    total += item.menu.price * item.quantity;
-  }
   // ==========================================================================
   // 서버로부터 메뉴 로딩
   const [remoteMenus, setRemoteMenus] = useState<Menu[]>([]);
@@ -183,6 +98,14 @@ function App() {
         const data: Menu[] = await res.json();
         setRemoteMenus(data);
       } catch (e) {
+        // 파이썬 서버에서 로딩 실패했을 경우 public 폴더에 있는 JSON 로딩
+        // public 폴더 빌드 시 그대로 배포
+        // 접속 경로 /public/menus.json/
+        const localDB = await fetch("/menus.json", { cache: "no-store" });
+        const localData: Menu[] = await localDB.json(); // json 문자열을 자바스크립트 객체 배열로 변환
+        setRemoteMenus(localData);
+        // setRemoteMenus(menus); // localdata 가져와줌
+        // menus라는 변수에 이미 로컬 메뉴 데이터가 들어 있기 때문
         // 위의 if에서 오류 발생시 이곳으로 내려옴
         // e를 인스턴스로 만들어서 에러면 에러메시지 출력, 없으면
         setError(e instanceof Error ? e.message : "알 수 없는 오류"); //이해안됨 에러인데,,에러가 아니면?
@@ -225,7 +148,7 @@ function App() {
     alert(`${customer}님, 주문이 완료되었습니다.`);
 
     // 주문 완료 후 카트 및 이름 비우기
-    setCart([]);
+    clearCart(); // ()없는 이유??
     setCustomer("");
   }
 
@@ -240,6 +163,9 @@ function App() {
             KANT CAFE
           </p>
           <h1 className="text-2xl font-bold">오늘의 메뉴</h1>
+        </div>
+        <div>
+          <CustomerInfo />
         </div>
       </header>
 
@@ -267,9 +193,10 @@ function App() {
           <section className="grid gap-4 sm:grid-cols-2">
             {/* 메뉴 카드 - MenuCard 컴포넌트로 분리해서 import한 것을 호출 */}
             {/* map 함수 사용 */}
-            {filtered.map((menu) => (
-              <MenuCard key={menu.id} menu={menu} onAdd={addMenu} />
+            {filtered.map((menu, i) => (
+              <MenuCard key={i} menu={menu} onAdd={addMenu} />
             ))}
+            {/* menu 아이디가 없다면 (menu,i) */}
           </section>
         </div>
         {/* 오른쪽 1칸: 장바구니 */}
@@ -292,6 +219,15 @@ function App() {
           {/* 합계 금액 */}
           <p className="mt-5 font-bold pt-4 border-t">합계 : {total}원</p>
           {/* 내부 버튼 클릭 시 onSubmit {함수}의 함수 출력 */}
+          {/* 장바구니 비우기 */}
+          {/* 카트에 든 것이 없으면 disabled */}
+          <button
+            onClick={clearCart}
+            disabled={cart.length === 0}
+            className="cursor-pointer mt-3 text-stone-500 underline disabled:opacity-40"
+          >
+            장바구니 비우기
+          </button>
           <form onSubmit={submitOrder}>
             {/* required로 빈 상태로 submit 못하도록 통제 */}
             <input
